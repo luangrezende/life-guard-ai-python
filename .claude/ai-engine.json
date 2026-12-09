@@ -1,0 +1,31 @@
+{
+  "framework": "ai-engine-tools",
+  "channel": "stable",
+  "scope": "project",
+  "profiles": [
+    "python"
+  ],
+  "plugins": [],
+  "mcp": [],
+  "pendingFile": "docs/PENDENCIAS.md",
+  "stack": {
+    "languages": [
+      "python"
+    ],
+    "frameworks": [],
+    "tests": [
+      "pytest"
+    ],
+    "tools": [],
+    "architecture": [],
+    "signals": [],
+    "summary": "python"
+  },
+  "managed": {},
+  "installedAt": "2026-12-07T15:18:28.0275537-03:00",
+  "profileOff": [
+    "frontend-design@claude-plugins-official",
+    "csharp-lsp@claude-plugins-official",
+    "engineering-hub@ai-engine-tools"
+  ]
+}

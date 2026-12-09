@@ -60,3 +60,9 @@ zone.json
 
 # Synthetic scenarios are part of the test suite
 !sim/synthetic/*.mp4
+
+# ai-engine-tools
+.claude/session/
+.claude/settings.local.json
+.claude/.ai-engine/
+CLAUDE.local.md

@@ -10,7 +10,7 @@ A fixed camera watches a home pool; when a person or a dog gets into the water, 
 
 - Detects people, dogs and cats with [YOLO26](https://docs.ultralytics.com/) and keeps their identity across frames with ByteTrack.
 - Decides who is **in the water** with a pool polygon you draw once, using where the body meets the floor or the waterline, so people walking on the deck behind the pool do not count.
-- Raises the alarm after someone has been in the water for 1.5 s and keeps it on through splashes and dives; logs who entered and left, saves a snapshot and beeps on the local PC.
+- Raises the alarm after someone has been in the water for 1.5 s and keeps it on through splashes and dives, and while a swimmer who went under or out of sight was never seen leaving; logs who entered and left, saves a snapshot and beeps on the local PC.
 - Reads RTSP, HTTP or UDP cameras, a local webcam or a video file.
 
 It does **not** yet tell adults from children, raise a separate alert when someone stays under water, or send the alarm anywhere but the local PC (a Home Assistant webhook is next). Swimmers seen from straight above or far away, only 10 to 20 pixels tall, are missed; mount the camera high and at an angle.
@@ -31,8 +31,8 @@ Latest run, `yolo26s` on a desktop CPU, 8 analyzed frames per second. The method
 
 | Test | Result |
 | --- | --- |
-| 18 scenarios with ground truth (real stock footage + two synthetic videos) | 13/17 pass, no false alarm; the 4 failures are swimmers too small to detect |
-| Robustness: 8 scenarios × original, dusk, infrared night, noise, blur, heavy compression, rain, low resolution, 3 fps | 70/72 pass, no false alarm; a swimming dog is missed under infrared night and heavy compression |
+| 20 scenarios with ground truth (real stock footage, two synthetic videos, two with the swimmers hidden) | 15/19 pass, no false alarm; the 4 failures are swimmers too small to detect |
+| Robustness: 9 scenarios × original, dusk, infrared night, noise, blur, heavy compression, rain, low resolution, 3 fps | 78/81 pass, no false alarm, and hiding the swimmers never turns an alarm off; a swimming dog is missed under infrared night and heavy compression, and overhead divers under infrared night |
 | Live: synthetic scene streamed over UDP through a simulated IP camera | PASS, 11.5 frames analyzed per second, frame-to-decision latency p95 141 ms |
 
 ## Quick start
@@ -69,7 +69,7 @@ Draw the polygon over the water only. Events go to the console and to `out/watch
 | `poolguard watch --source URL --zone zone.json` | Monitors a camera, device index or file |
 | `poolguard zone --source URL --out zone.json` | Draws the pool outline on a camera frame |
 | `poolguard fetch` | Downloads every scenario video |
-| `poolguard candidates "backyard pool" ...` | Searches Pixabay (`PIXABAY_API_KEY`) and keeps the clips whose camera does not move |
+| `poolguard candidates "backyard pool" ...` | Searches Pixabay (`PIXABAY_API_KEY`, stored with `python -m poolguard.vault set`) and keeps the clips whose camera does not move |
 | `poolguard synth --board FILE` | Builds a synthetic scene from a storyboard ([docs/synthetic-video.md](docs/synthetic-video.md)) |
 
 Run them with `uv run`. Detector options on `sim`, `robustness`, `live-test`, `demo` and `watch`: `--model`, `--device`, `--imgsz`, `--conf`, `--lift`, `--dwell`, `--clear`. Command help and console messages are in Portuguese.

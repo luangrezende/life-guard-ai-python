@@ -4,16 +4,16 @@ PoolGuard is tested at four levels, from pure logic to a live camera stream. Eve
 
 | Level | Command | What it proves |
 | --- | --- | --- |
-| Unit | `uv run pytest` | Zone geometry, the alarm state machine, scenario grading, synthetic-video assembly, degradations, recording timing (52 tests) |
+| Unit | `uv run pytest` | Zone geometry, the alarm state machine, scenario grading, synthetic-video assembly, degradations, recording timing (64 tests) |
 | Scenarios | `uv run poolguard sim` | The full chain on recorded footage, graded against ground truth |
 | Robustness | `uv run poolguard robustness` | The same scenarios under degraded image conditions |
 | Live | `uv run poolguard live-test` | Real-time decode of an H.264 stream from a simulated IP camera, with latency |
 
 ## Scenarios and ground truth
 
-[`sim/scenarios.json`](../sim/scenarios.json) lists 18 scenes. Each has the pool polygon and an expectation:
+[`sim/scenarios.json`](../sim/scenarios.json) lists 20 scenes. Each has the pool polygon and an expectation:
 
-- `alarm`: the alarm must fire (optionally not before `expect_after_s`, so walking on the deck before the jump cannot count).
+- `alarm`: the alarm must fire (optionally not before `expect_after_s`, so walking on the deck before the jump cannot count). With `hide_zone_from_s` the zone is painted over with its mean color from that time on, as if everyone in the water went under or out of sight without leaving, and the alarm must still be on at the end. A video edited from separate clips lists its hard `cuts`; the monitor and the tracker restart at each one, because a cut is not someone leaving or vanishing.
 - `no_alarm`: the alarm must never fire.
 - `observe`: reported, not graded. Used where the right answer is a product decision, such as a person sitting on the edge with the feet in the water.
 - `timeline`: a long video graded segment by segment. An `alarm` segment passes when the alarm is on at some point inside it; a `no_alarm` segment right after someone left only counts once the 5 s clear period is over, because the alarm is designed to linger that long.
@@ -27,6 +27,8 @@ Latest run:
 | `synth-backyard-episodes` | Synthetic, wall camera at 45°: deck walk, dive, edge sit, dog | per segment | PASS, 3/3 segments |
 | `synth-backyard-day` | Synthetic, 72 s chained version | per segment | PASS, 6/6 segments |
 | `overhead-dive-home-pool` | Real, overhead home pool: walks off the deck and dives | alarm after the dive | PASS, alarm at 3.1 s |
+| `hidden-divers-overhead` | Same footage, water painted over from 7 s | alarm held to the end | PASS |
+| `hidden-swimmer-close` | `person-in-water-close`, water painted over from 4 s; the head stays visible above the waterline | alarm held to the end | PASS |
 | `float-infinity-pool` | Real, person on a float | alarm | PASS |
 | `person-in-water-close` | Real, person in the water near the camera | alarm | PASS |
 | `jump-water-level` | Real, camera at water level, three people jump | alarm | PASS |
@@ -43,7 +45,7 @@ Latest run:
 | `overhead-lap-pool` | Real, overhead lap pool | alarm | **FAIL** |
 | `far-swimmer` | Real, distant swimmer, only the head visible | alarm | **FAIL** |
 
-**13/17 graded scenarios pass and no scene raises a false alarm.** All four failures are the same limit: the COCO-trained detector does not see swimmers that small. On `garden-pool-overhead` the best person confidence is 0.22 with `yolo26s` at 960 px and 0.43 with `yolo26m` at 1920 px (0.9 s per frame), so tuning thresholds does not fix it; a model fine-tuned on pool footage would.
+**15/19 graded scenarios pass and no scene raises a false alarm.** All four failures are the same limit: the COCO-trained detector does not see swimmers that small. On `garden-pool-overhead` the best person confidence is 0.22 with `yolo26s` at 960 px and 0.43 with `yolo26m` at 1920 px (0.9 s per frame), so tuning thresholds does not fix it; a model fine-tuned on pool footage would.
 
 ## Robustness
 
@@ -56,13 +58,14 @@ Every degradation is deterministic, so the same frame always gets the same noise
 | person-in-water-close | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | float-infinity-pool | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | overhead-dive-home-pool | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
+| hidden-divers-overhead | PASS | PASS | **FAIL** | PASS | PASS | PASS | PASS | PASS | PASS |
 | synth-backyard-episodes | PASS | PASS | **2/3** | PASS | PASS | **2/3** | PASS | PASS | PASS |
 | empty-reflections | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | empty-night | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | empty-waterfall | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | empty-resort-reflections | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 
-**70/72 cells pass, and no condition creates a false alarm on the four empty pools.** The still above is a single frame: under infrared night the swimmer is missed on that frame, but other frames of the segment catch him and the segment passes. The two failing cells are the dog: swimming seen from above, the detector calls it an airplane (0.80) under infrared night and a person, bench or umbrella under heavy compression. Accepting "any object in the water" would hide that, at the price of false alarms from floats and leaves, so it is left as a known gap.
+**78/81 cells pass, and no condition creates a false alarm on the four empty pools.** Once the alarm is on, hiding everyone in the water never turns it off under any condition; the `hidden-divers-overhead` failure under infrared night is the detector missing the divers before they are hidden, so the alarm never starts. The still above is a single frame: under infrared night the swimmer is missed on that frame, but other frames of the segment catch him and the segment passes. The other two failing cells are the dog: swimming seen from above, the detector calls it an airplane (0.80) under infrared night and a person, bench or umbrella under heavy compression. Accepting "any object in the water" would hide that, at the price of false alarms from floats and leaves, so it is left as a known gap.
 
 ## Live
 

@@ -1,0 +1,23 @@
+{
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": false,
+    "csharp-lsp@claude-plugins-official": false,
+    "engineering-hub@ai-engine-tools": false
+  },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/secrets/**)",
+      "Read(**/*.pem)",
+      "Read(**/*.pfx)",
+      "Read(**/id_rsa*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
+    ],
+    "ask": [
+      "Bash(git push*)"
+    ]
+  }
+}

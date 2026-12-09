@@ -36,7 +36,7 @@ uv run poolguard synth --board sim/storyboards/backyard-episodes.json --manual  
 uv run poolguard synth --board sim/storyboards/backyard-episodes.json --import ~/Downloads/clip.mp4
 ```
 
-With an ElevenLabs Pro key in `ELEVENLABS_API_KEY`, the API path generates everything under a credit cap and records every charge in a ledger, never paying twice for a clip that is already on disk:
+With an ElevenLabs Pro key stored as `ELEVENLABS_API_KEY` (`uv run python -m poolguard.vault set ELEVENLABS_API_KEY`), the API path generates everything under a credit cap and records every charge in a ledger, never paying twice for a clip that is already on disk:
 
 ```bash
 uv run --group gen poolguard synth --board sim/storyboards/backyard-episodes.json          # plan only

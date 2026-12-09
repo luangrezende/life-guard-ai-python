@@ -31,9 +31,24 @@ The alarm follows **zone occupancy**, not tracker IDs. A splash makes the tracke
 | --- | --- | --- |
 | `dwell_s` (`--dwell`) | 1.5 s | Someone must be in the water this long before the alarm. |
 | `gap_s` | 2.5 s | How long someone may vanish inside the water without resetting the count. |
-| `clear_s` (`--clear`) | 5 s | How long the water must look empty before the alarm turns off. |
+| `clear_s` (`--clear`) | 5 s | How long the water must look empty, after everyone was seen leaving, before the alarm turns off. |
+| `hold_after_s` | 1 s | Someone seen in the water this long who then vanishes away from the edge is presumed still in it. |
+| `exit_margin` | 4% of the frame diagonal | How far past the pool edge someone must be seen to count as having left (detector setting). |
 
 `gap_s` comes from a measured failure: a diver is visible over the water for a few frames, then hidden by the splash and under water for about 1.4 s. With a 1 s gap the count restarted when he surfaced and the alarm came about 4 s after the dive. Someone who vanishes inside the water has not left, because leaving means crossing the deck in view; with 2.5 s the alarm fires about 1.7 s after the dive on recorded video and about 2.5 s after it on the live stream. A person who stays under for longer than that should raise a stronger alert, which is not built yet.
+
+**Not seeing anyone is not proof the pool is empty.** A swimmer who goes under, or is hidden behind a float or a
+reflection, produces no detection at all. The monitor keeps each occupant's last sighting in the water until that
+track is seen out on the deck, clear of the edge, and the alarm turns off only when every occupant was seen
+leaving. Sides of the zone that lie on the frame border are not edges, because the water goes on beyond the
+picture there. Vanishing at the edge, or a box just past it, does not count as leaving: with the camera at water
+level the waterline is the edge, so a head above the water sits on or just outside it while the body is in the
+water. Before the alarm the edge does count, so a foot dipped from the coping does not start one, but someone seen
+in the water for 1 s who vanishes away from the edge raises the alarm at the dwell time instead of resetting the
+count. The cost is that a false detection held for over a second in the
+middle of the water keeps the alarm on until the monitor restarts; for a drowning alarm that trade is deliberate.
+When a new track ID appears in the water while an occupant is unaccounted for, it is taken as that occupant
+re-identified after a splash.
 
 ## Live camera
 
