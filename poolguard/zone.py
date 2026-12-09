@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +39,26 @@ class Zone:
 
     def contains(self, x: float, y: float, width: int, height: int) -> bool:
         return cv2.pointPolygonTest(self.to_pixels(width, height), (float(x), float(y)), False) >= 0
+
+    def exit_distance(self, x: float, y: float, width: int, height: int) -> float:
+        """Distance in pixels from a point to the nearest side someone can leave the pool through.
+
+        A side lying on the frame border is not an exit: the water goes on beyond the picture there.
+        """
+        best = math.inf
+        points = self.points
+        for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1], strict=True):
+            if (ax == bx and ax in (0.0, 1.0)) or (ay == by and ay in (0.0, 1.0)):
+                continue
+            best = min(best, _segment_distance(x, y, ax * width, ay * height, bx * width, by * height))
+        return best
+
+
+def _segment_distance(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+    dx, dy = bx - ax, by - ay
+    length2 = dx * dx + dy * dy
+    t = 0.0 if length2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length2))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
 def anchor_point(box: tuple[float, float, float, float], lift: float) -> tuple[float, float]:

@@ -1,3 +1,5 @@
+import numpy as np
+
 from poolguard import scenarios
 from poolguard.monitor import Event, EventKind
 from poolguard.pipeline import RunStats
@@ -82,3 +84,33 @@ def test_manifest_loads_and_every_zone_is_valid():
     assert {s.expect for s in loaded} <= {"alarm", "no_alarm", "observe", "timeline"}
     for s in loaded:
         assert (s.expect == "timeline") == bool(s.timeline), s.id
+
+
+def hidden_scenario():
+    return scenarios.Scenario("s", "mixkit", 1, "t", "alarm", ZONE, hide_zone_from_s=4.0)
+
+
+def test_alarm_that_drops_while_the_zone_is_hidden_fails():
+    stats = stats_with_alarm_at(2.0)
+    stats.events.append(Event(EventKind.ALARM_OFF, 9.5))
+    stats.last_ts = 12.0
+    verdict = scenarios.judge(hidden_scenario(), stats)
+    assert verdict.result == "FAIL"
+    assert "desligou" in verdict.detail
+
+
+def test_alarm_held_until_the_end_with_the_zone_hidden_passes():
+    stats = stats_with_alarm_at(2.0)
+    stats.last_ts = 12.0
+    verdict = scenarios.judge(hidden_scenario(), stats)
+    assert verdict.result == "PASS"
+    assert "ligado no fim" in verdict.detail
+
+
+def test_hide_zone_paints_the_zone_only_after_the_start_time():
+    image = np.random.default_rng(0).integers(0, 255, (40, 60, 3), dtype=np.uint8)
+    hide = scenarios.hide_zone(ZONE, 4.0)
+    assert np.array_equal(hide(image, 3.9), image)
+    out = hide(image, 4.0)
+    assert np.array_equal(out[:15], image[:15])
+    assert len(np.unique(out[25:].reshape(-1, 3), axis=0)) == 1

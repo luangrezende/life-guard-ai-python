@@ -10,7 +10,7 @@ import cv2
 from . import overlay
 from .alarms import Sink
 from .detector import Detector
-from .monitor import Event, PoolMonitor
+from .monitor import Event, EventKind, PoolMonitor, ZoneState
 from .sources import Frame
 from .zone import Zone
 
@@ -42,10 +42,14 @@ def run(
     min_interval_s: float = 0.0,
     max_wall_s: float | None = None,
     clock: Callable[[], float] | None = None,
+    cuts: Sequence[float] = (),
 ) -> RunStats:
     """`min_interval_s` drops frames closer than that in media time: the analysis rate when reading a file.
 
     `clock` returns the current media time of a live source; each decision then records its frame's age.
+
+    `cuts` are hard cuts of an edited video: the scene restarts, so the monitor and the tracker start over
+    instead of reading the jump as everyone vanishing at once.
     """
     stats = RunStats()
     deadline = None if max_wall_s is None else time.monotonic() + max_wall_s
@@ -54,6 +58,7 @@ def run(
     written = 0
     last_ts: float | None = None
     fps_window: list[float] = []
+    pending_cuts = sorted(cuts)
     try:
         for frame in frames:
             if deadline is not None and time.monotonic() > deadline:
@@ -61,6 +66,13 @@ def run(
             if last_ts is not None and frame.ts - last_ts < min_interval_s - 1e-6:
                 continue
             last_ts = frame.ts
+
+            while pending_cuts and frame.ts >= pending_cuts[0] - 1e-6:
+                pending_cuts.pop(0)
+                if monitor.state is ZoneState.ALARM:
+                    stats.events.append(Event(EventKind.ALARM_OFF, frame.ts))
+                monitor = PoolMonitor(monitor.settings)
+                detector.reset()
 
             started = time.perf_counter()
             observations = detector.detect(frame.image, zone)

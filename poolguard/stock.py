@@ -7,6 +7,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import vault
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -22,9 +24,11 @@ class Candidate:
 
 
 def api_key(env: str, signup_url: str) -> str:
-    key = os.environ.get(env, "").strip()
+    key = (vault.load(env) or os.environ.get(env, "")).strip()
     if not key:
-        raise RuntimeError(f"defina a variável de ambiente {env} com a chave da API ({signup_url})")
+        raise RuntimeError(
+            f"guarde a chave de {env} com `uv run python -m poolguard.vault set {env}` ({signup_url})"
+        )
     return key
 
 

@@ -35,7 +35,12 @@ def _detector_args(parser: argparse.ArgumentParser) -> None:
         help="sobe o ponto de decisão (fração da altura da caixa)",
     )
     parser.add_argument("--dwell", type=float, default=m.dwell_s, help="segundos na zona até o alarme")
-    parser.add_argument("--clear", type=float, default=m.clear_s, help="segundos sem ninguém até desligar")
+    parser.add_argument(
+        "--clear",
+        type=float,
+        default=m.clear_s,
+        help="segundos sem ninguém, depois de todos saírem, até desligar",
+    )
 
 
 def _build(args: argparse.Namespace) -> tuple[Detector, MonitorSettings]:
@@ -171,6 +176,9 @@ def _run_scenario(
     if not transform:
         sinks.insert(0, ConsoleSink())
     frames = FileSource(s.video, s.start_s, s.end_s).frames()
+    if s.hide_zone_from_s is not None:
+        hide = scenarios.hide_zone(s.zone, s.hide_zone_from_s)
+        frames = (Frame(hide(f.image, f.ts), f.ts) for f in frames)
     if transform is not None:
         frames = (Frame(transform(f.image, f.ts), f.ts) for f in frames)
     stats = run(
@@ -182,6 +190,7 @@ def _run_scenario(
         record=out / f"{s.id}{tag}.mp4" if args.record else None,
         record_fps=args.fps,
         min_interval_s=1.0 / args.fps,
+        cuts=s.cuts,
     )
     return scenarios.judge(s, stats, monitor_settings.clear_s, monitor_settings.dwell_s)
 
@@ -223,6 +232,7 @@ def cmd_sim(args: argparse.Namespace) -> int:
 ROBUST_DEFAULT = [
     "synth-backyard-episodes",
     "overhead-dive-home-pool",
+    "hidden-divers-overhead",
     "float-infinity-pool",
     "person-in-water-close",
     "empty-reflections",
@@ -301,6 +311,7 @@ def cmd_live_test(args: argparse.Namespace) -> int:
             record=out / "recording.mp4" if args.record else None,
             max_wall_s=length + 3,
             clock=lambda: time.monotonic() - t0,
+            cuts=s.cuts,
         )
     finally:
         process.terminate()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,6 +18,7 @@ class DetectorSettings:
     imgsz: int = 960
     confidence: float = 0.30
     anchor_lift: float = 0.05
+    exit_margin: float = 0.04
     tracker: str = "bytetrack.yaml"
 
 
@@ -55,6 +57,7 @@ class Detector:
         confidences = boxes.conf.cpu().numpy()
         ids = boxes.id.cpu().numpy().astype(int) if boxes.id is not None else [None] * len(xyxy)
 
+        exit_px = s.exit_margin * math.hypot(width, height)
         observations = []
         for box, cls, conf, track_id in zip(xyxy, classes, confidences, ids, strict=True):
             box_t = tuple(float(v) for v in box)
@@ -66,6 +69,7 @@ class Detector:
                     confidence=float(conf),
                     box=box_t,
                     in_zone=zone.contains(ax, ay, width, height),
+                    near_exit=zone.exit_distance(ax, ay, width, height) <= exit_px,
                 )
             )
         return observations

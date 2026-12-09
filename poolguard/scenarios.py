@@ -6,6 +6,9 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 from .monitor import EventKind
 from .pipeline import RunStats
 from .zone import Zone
@@ -32,6 +35,8 @@ class Scenario:
     notes: str = ""
     url: str | None = None
     timeline: tuple[dict, ...] = ()
+    hide_zone_from_s: float | None = None
+    cuts: tuple[float, ...] = ()
 
     @property
     def video(self) -> Path:
@@ -66,6 +71,8 @@ def load(manifest: Path = MANIFEST) -> list[Scenario]:
             notes=s.get("notes", ""),
             url=s.get("url"),
             timeline=tuple(s.get("timeline", ())),
+            hide_zone_from_s=s.get("hide_zone_from_s"),
+            cuts=tuple(float(c) for c in s.get("cuts", ())),
         )
         for s in data["scenarios"]
     ]
@@ -116,6 +123,10 @@ class Verdict:
 
     @property
     def detail(self) -> str:
+        if self.scenario.hide_zone_from_s is not None and self.first_alarm_s is not None:
+            held = alarm_intervals(self.stats.events, self.stats.last_ts)[-1][1] >= self.stats.last_ts
+            state = "ligado no fim" if held else "desligou com a zona oculta"
+            return f"alarme em {self.first_alarm_s:.1f}s, {state}"
         if self.segments:
             graded = [s for s in self.segments if s.result != "OBSERVE"]
             return f"{sum(s.result == 'PASS' for s in graded)}/{len(graded)} trechos"
@@ -177,7 +188,12 @@ def judge(scenario: Scenario, stats: RunStats, clear_s: float = 5.0, dwell_s: fl
         return Verdict(scenario, result, first, entered, stats, segments)
     if scenario.expect == "alarm":
         early = first is not None and scenario.expect_after_s is not None and first < scenario.expect_after_s
-        result = "FAIL" if first is None or early else "PASS"
+        dropped = (
+            first is not None
+            and scenario.hide_zone_from_s is not None
+            and alarm_intervals(stats.events, stats.last_ts)[-1][1] < stats.last_ts
+        )
+        result = "FAIL" if first is None or early or dropped else "PASS"
     elif scenario.expect == "no_alarm":
         result = "PASS" if first is None else "FAIL"
     else:
@@ -219,3 +235,20 @@ def report(verdicts: list[Verdict], settings_line: str) -> str:
                 f"| {s.id} | {EXPECT_PT[s.expect]} | **{s.result}** | {s.alarm_s}s |" for s in v.segments
             ]
     return "\n".join(lines) + "\n"
+
+
+def hide_zone(zone: Zone, from_s: float):
+    """Paints the water over everyone in the zone from `from_s` on: a swimmer who goes under or is hidden,
+    without anyone seen leaving. The alarm must hold."""
+
+    def transform(image, ts: float):
+        if ts < from_s:
+            return image
+        out = image.copy()
+        polygon = zone.to_pixels(out.shape[1], out.shape[0])
+        mask = np.zeros(out.shape[:2], np.uint8)
+        cv2.fillPoly(mask, [polygon], 255)
+        out[mask > 0] = cv2.mean(image, mask=mask)[:3]
+        return out
+
+    return transform

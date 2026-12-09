@@ -3,8 +3,8 @@ from poolguard.monitor import EventKind, MonitorSettings, Observation, PoolMonit
 SETTINGS = MonitorSettings(dwell_s=1.5, gap_s=1.0, clear_s=5.0)
 
 
-def obs(track_id=1, label="person", in_zone=True):
-    return Observation(track_id, label, 0.9, (0, 0, 10, 10), in_zone)
+def obs(track_id=1, label="person", in_zone=True, near_exit=False):
+    return Observation(track_id, label, 0.9, (0, 0, 10, 10), in_zone, near_exit)
 
 
 def feed(monitor, start, end, observations, step=0.125):
@@ -62,13 +62,75 @@ def test_diver_hidden_by_splash_keeps_occupancy_counting_from_the_entry():
     assert alarm.ts == 20.5
 
 
-def test_alarm_clears_after_quiet_period():
+def test_vanishing_at_the_edge_does_not_clear_an_alarm():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 1.875, [obs()])
+    feed(m, 2.0, 2.0, [obs(near_exit=True)])
+    events = feed(m, 2.125, 30.0, [])
+    assert EventKind.ALARM_OFF not in kinds(events)
+    assert m.state is ZoneState.ALARM
+
+
+def test_alarm_clears_after_quiet_period_once_occupant_is_seen_leaving():
     m = PoolMonitor(SETTINGS)
     feed(m, 0.0, 2.0, [obs()])
-    events = feed(m, 2.125, 7.0, [])
+    events = feed(m, 2.125, 7.0, [obs(in_zone=False)])
     assert EventKind.ALARM_OFF not in kinds(events)
-    events = feed(m, 7.125, 7.5, [])
+    events = feed(m, 7.125, 7.5, [obs(in_zone=False)])
     assert kinds(events) == [EventKind.LEFT, EventKind.ALARM_OFF]
+    assert m.state is ZoneState.CLEAR
+
+
+def test_box_just_outside_the_edge_is_not_proof_of_leaving():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 2.0, [obs()])
+    events = feed(m, 2.125, 30.0, [obs(in_zone=False, near_exit=True)])
+    assert EventKind.ALARM_OFF not in kinds(events)
+    assert m.state is ZoneState.ALARM
+
+
+def test_alarm_stays_on_when_occupant_vanishes_in_the_middle_of_the_pool():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 2.0, [obs()])
+    events = feed(m, 2.125, 120.0, [], step=0.5)
+    assert EventKind.ALARM_OFF not in kinds(events)
+    assert m.state is ZoneState.ALARM
+
+
+def test_alarm_stays_on_while_one_of_two_occupants_is_unaccounted_for():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 2.0, [obs(1), obs(2)])
+    feed(m, 2.125, 3.0, [obs(2)])
+    feed(m, 3.125, 4.0, [obs(2, in_zone=False)])
+    events = feed(m, 4.125, 30.0, [])
+    assert EventKind.ALARM_OFF not in kinds(events)
+    assert m.state is ZoneState.ALARM
+
+
+def test_new_track_id_in_the_water_takes_over_the_lost_one():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 2.0, [obs(1)])
+    feed(m, 2.125, 3.0, [])
+    feed(m, 3.125, 4.0, [obs(7)])
+    feed(m, 4.125, 5.0, [obs(7, in_zone=False)])
+    events = feed(m, 5.125, 12.0, [])
+    assert EventKind.ALARM_OFF in kinds(events)
+
+
+def test_occupant_vanishing_mid_pool_before_dwell_still_raises_the_alarm():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 1.125, [obs()])
+    events = feed(m, 1.25, 10.0, [])
+    alarm = next(e for e in events if e.kind is EventKind.ALARM_ON)
+    assert alarm.ts == 1.5
+    assert alarm.label == "person"
+    assert m.state is ZoneState.ALARM
+
+
+def test_occupant_vanishing_at_the_edge_before_dwell_is_not_an_alarm():
+    m = PoolMonitor(SETTINGS)
+    feed(m, 0.0, 1.125, [obs(near_exit=True)])
+    assert feed(m, 1.25, 10.0, []) == []
     assert m.state is ZoneState.CLEAR
 
 

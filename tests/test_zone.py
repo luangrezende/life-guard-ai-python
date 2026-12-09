@@ -30,3 +30,9 @@ def test_save_and_load_roundtrip(tmp_path):
     path = tmp_path / "zone.json"
     SQUARE.save(path)
     assert Zone.load(path) == SQUARE
+
+
+def test_exit_distance_ignores_sides_on_the_frame_border():
+    assert SQUARE.exit_distance(640, 700, 1280, 720) == pytest.approx(320.0)
+    assert SQUARE.exit_distance(640, 380, 1280, 720) == pytest.approx(20.0)
+    assert SQUARE.exit_distance(330, 700, 1280, 720) == pytest.approx(10.0)

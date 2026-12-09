@@ -132,6 +132,25 @@
       "zone": [[0.0, 0.68], [0.39, 0.5], [0.39, 0.45], [0.65, 0.445], [0.63, 0.51], [0.7, 0.61], [0.8, 0.7], [0.84, 0.85], [0.83, 1.0], [0.0, 1.0]]
     },
     {
+      "id": "hidden-swimmer-close",
+      "mixkit_id": 3167,
+      "title": "Pessoa na água some sem sair (zona pintada de água a partir de 4 s)",
+      "expect": "alarm",
+      "zone": [[0.0, 0.43], [1.0, 0.43], [1.0, 1.0], [0.0, 1.0]],
+      "hide_zone_from_s": 4,
+      "notes": "Submersão ou oclusão: ninguém visto saindo, então o alarme precisa seguir ligado até o fim."
+    },
+    {
+      "id": "hidden-divers-overhead",
+      "pixabay_id": 93705,
+      "url": "https://cdn.pixabay.com/video/2021/10/28/93705-642181946_small.mp4",
+      "title": "Vista de cima: mergulhadores somem sem sair (zona pintada de água a partir de 7 s)",
+      "expect": "alarm",
+      "zone": [[0.152, 0.135], [0.7, 0.135], [0.85, 0.245], [0.85, 0.4], [0.9, 0.42], [0.9, 0.58], [0.85, 0.6], [0.85, 0.75], [0.7, 0.835], [0.152, 0.835]],
+      "hide_zone_from_s": 7,
+      "notes": "Submersão ou oclusão com gente no deck ao redor: o alarme precisa seguir ligado até o fim."
+    },
+    {
       "id": "synth-backyard-day",
       "synth_id": "backyard-day",
       "title": "Sintético encadeado 72 s (versão antiga: qualidade cai ao longo do vídeo)",
@@ -198,6 +217,7 @@
     {
       "id": "synth-backyard-episodes",
       "synth_id": "backyard-episodes",
+      "cuts": [15, 30, 45],
       "title": "Sintético 60 s, câmera de parede a 45°: 4 episódios de 15 s partindo da mesma imagem (deck, mergulho, borda, cachorro)",
       "expect": "timeline",
       "zone": [[0.135, 0.535], [0.582, 0.215], [0.8, 0.293], [0.44, 0.89]],

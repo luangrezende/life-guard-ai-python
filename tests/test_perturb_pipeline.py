@@ -83,3 +83,31 @@ def test_live_clock_records_how_old_each_decided_frame_was():
     assert stats.lag_ms == pytest.approx([100, 100, 200, 100, 300])
     assert stats.last_ts == 2.0
     assert [e.kind.value for e in stats.events] == ["entered", "alarm_on"]
+
+
+class ResettableDetector:
+    def __init__(self):
+        self.resets = 0
+
+    def detect(self, image, zone):
+        return [Observation(1, "person", 0.9, (10, 10, 20, 40), True)] if image is FRAME else []
+
+    def reset(self):
+        self.resets += 1
+
+
+def test_hard_cut_restarts_monitor_and_tracker_instead_of_holding_the_alarm():
+    empty = np.zeros_like(FRAME)
+    frames = [Frame(FRAME if ts < 3.0 else empty, ts) for ts in (i * 0.25 for i in range(24))]
+    detector = ResettableDetector()
+    stats = run(
+        frames,
+        Zone.from_list([[0, 0], [1, 0], [1, 1], [0, 1]]),
+        detector,
+        PoolMonitor(),
+        [],
+        cuts=[3.0],
+    )
+    assert [e.kind.value for e in stats.events] == ["entered", "alarm_on", "alarm_off"]
+    assert stats.events[-1].ts == 3.0
+    assert detector.resets == 1
